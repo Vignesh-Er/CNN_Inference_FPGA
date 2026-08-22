@@ -109,3 +109,58 @@ def test_v1_relu_layers_never_negative(outputs):
     out_v1, log_v1 = outputs["v1"]
     for name in ("Conv1", "Conv2", "Conv3", "Conv4"):
         assert log_v1[name]["act_min"] >= 0.0, f"{name}: ReLU violated"
+
+
+def test_fixed_v1_vs_float_regression_seed42(outputs):
+    """G3.1 (REPLACED, per 3D gate correction).
+
+    Empirical regression baseline: v1's fixed-point output (20x20x45) must not
+    diverge from the float64 golden reference beyond measured 3B values.
+    These are NOT correctness bounds — deriving rigorous ones from accumulation
+    depth and quantization step is beyond this segment. These are empirical
+    baselines that lock current behaviour and catch regressions.
+
+    Vector dependency: vectors/input_160x160x3_seed42.npy (synthetic, uniform
+    random, seed 42). Must be carried in any future use of these numbers.
+
+    Derivation: ref/fixed_v1.py vs ref/float_model.py, 3B-measured max/mean
+    absolute difference on the full 20x20x45 output.
+    """
+    fl, _ = outputs["float"]
+    v1, _ = outputs["v1"]
+    errors = np.abs(v1 - fl)
+    max_err = float(errors.max())
+    mean_err = float(errors.mean())
+
+    # 3B measured: v1 vs float max 1.399, mean 0.369
+    # Regression bounds with 10% tolerance
+    assert max_err <= 1.399 * 1.1, \
+        f"v1 max error {max_err:.4f} exceeds baseline 1.539 (3B: 1.399)"
+    assert mean_err <= 0.369 * 1.1, \
+        f"v1 mean error {mean_err:.4f} exceeds baseline 0.406 (3B: 0.369)"
+
+
+def test_fixed_v2_vs_float_regression_seed42(outputs):
+    """G3.1 (REPLACED, per 3D gate correction).
+
+    Empirical regression baseline: v2 arithmetic's output (20x20x45) must not
+    diverge from the float64 golden reference beyond measured 3B values.
+    These are NOT correctness bounds — they are empirical baselines.
+
+    Vector dependency: vectors/input_160x160x3_seed42.npy (synthetic, seed 42).
+
+    Derivation: ref/fixed_v2.py vs ref/float_model.py, 3B-measured max/mean
+    absolute difference on the full 20x20x45 output.
+    """
+    fl, _ = outputs["float"]
+    v2, _ = outputs["v2"]
+    errors = np.abs(v2 - fl)
+    max_err = float(errors.max())
+    mean_err = float(errors.mean())
+
+    # 3B measured: v2 vs float max 0.226, mean 0.063
+    # Regression bounds with 10% tolerance
+    assert max_err <= 0.226 * 1.1, \
+        f"v2 max error {max_err:.4f} exceeds baseline 0.249 (3B: 0.226)"
+    assert mean_err <= 0.063 * 1.1, \
+        f"v2 mean error {mean_err:.4f} exceeds baseline 0.069 (3B: 0.063)"
