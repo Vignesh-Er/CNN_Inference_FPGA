@@ -84,7 +84,7 @@ When/if a live README is authored for this repository, it must be written direct
 
 ## Summary
 
-- Total edits: 15 (9 in 2B.1, 3 in 2B.2, 2 in 2B.3, 4 in 2B.5 — some lines carry multiple fixes)
+- Total edits: 18 (9 in 2B.1, 3 in 2B.2, 2 in 2B.3, 4 in 2B.5)
 - All edits ID-authorised: **yes**
 - Files touched: `src/v1/cnn_accelerator.cpp`, `src/v2/cnn_accelerator.cpp`, `src/v2/cnn_accelerator.h`
 - Files NOT touched: `src/v1/cnn_accelerator.h` (no defects found), all of `evidence/` (immutable by design)
