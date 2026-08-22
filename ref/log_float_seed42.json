@@ -1,0 +1,90 @@
+{
+  "Conv1": {
+    "accum_min": -1.9578745122073973,
+    "accum_max": 1.9139418242282547,
+    "accum_depth_effective": 27,
+    "accum_depth_design": 72,
+    "wrap_events": 0,
+    "sat_events": 0,
+    "act_min": 0.0,
+    "act_max": 1.9139418242282547,
+    "act_mean": 0.17049902641073064
+  },
+  "Pool1": {
+    "accum_min": null,
+    "accum_max": null,
+    "accum_depth_effective": 4,
+    "accum_depth_design": 4,
+    "wrap_events": 0,
+    "sat_events": 0,
+    "act_min": 0.0,
+    "act_max": 1.9139418242282547,
+    "act_mean": 0.42581873521453967
+  },
+  "Conv2": {
+    "accum_min": -3.2174995149287278,
+    "accum_max": 2.145608764637448,
+    "accum_depth_effective": 144,
+    "accum_depth_design": 144,
+    "wrap_events": 0,
+    "sat_events": 0,
+    "act_min": 0.0,
+    "act_max": 2.145608764637448,
+    "act_mean": 0.21230077759982613
+  },
+  "Pool2": {
+    "accum_min": null,
+    "accum_max": null,
+    "accum_depth_effective": 4,
+    "accum_depth_design": 4,
+    "wrap_events": 0,
+    "sat_events": 0,
+    "act_min": 0.0,
+    "act_max": 2.145608764637448,
+    "act_mean": 0.4020320738958998
+  },
+  "Conv3": {
+    "accum_min": -8.11444177773906,
+    "accum_max": 3.4801489268436345,
+    "accum_depth_effective": 288,
+    "accum_depth_design": 288,
+    "wrap_events": 0,
+    "sat_events": 0,
+    "act_min": 0.0,
+    "act_max": 3.4801489268436345,
+    "act_mean": 0.22309935758368218
+  },
+  "Conv4": {
+    "accum_min": -9.021894633947646,
+    "accum_max": 8.278207872263474,
+    "accum_depth_effective": 576,
+    "accum_depth_design": 576,
+    "wrap_events": 0,
+    "sat_events": 0,
+    "act_min": 0.0,
+    "act_max": 8.278207872263474,
+    "act_mean": 0.42639671917757616
+  },
+  "Pool3": {
+    "accum_min": null,
+    "accum_max": null,
+    "accum_depth_effective": 4,
+    "accum_depth_design": 4,
+    "wrap_events": 0,
+    "sat_events": 0,
+    "act_min": 0.0,
+    "act_max": 8.278207872263474,
+    "act_mean": 0.5851059936635237
+  },
+  "DetHead": {
+    "accum_min": -19.847144792220757,
+    "accum_max": 6.621989937489288,
+    "accum_depth_effective": 128,
+    "accum_depth_design": 128,
+    "wrap_events": 0,
+    "sat_events": 0,
+    "act_min": -19.847144792220757,
+    "act_max": 6.621989937489288,
+    "act_mean": -3.1539794698992725
+  }
+}
