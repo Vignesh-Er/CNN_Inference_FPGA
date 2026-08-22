@@ -15,6 +15,31 @@ Two rules govern every substitute below:
 
 ---
 
+## PR0 — Project framing: "deployment and validation" of v2 as a unified current system
+**Claims:** C001
+**Reason:** The opening sentence frames both v1 and v2 as a single "system deployed and
+validated" and the following sections consistently describe v2 as the current build while citing
+performance figures that do not exist for v2 or belong to v1. v2 was never deployed on the KV260
+and neither build was validated (no csim/cosim log exists for any build, Phase 0 gap #7).
+**Substitute:** "This project presents the design and implementation of a CNN inference accelerator
+in HLS. Two builds exist: v1 (bitstream 2026-02-17, HLS-synthesized, implemented, and measured on
+hardware) and v2 (bitstream 2026-03-14, Vivado-implemented, never run). Build v1 was demonstrated
+on hardware; build v2 was implemented and timing-closed but never deployed or validated."
+**Tier:** REPORT (build status) + statement of v2 deployment/validation gap.
+
+## PR0b — "Deployed and synthesized utilizing exactly 50+ recorded optimization passes"
+**Claims:** C047
+**Reason:** States that the accelerator "was fully deployed and synthesized," used in the v2
+README section describing v2. v2 has no synthesis report (Phase 0 gap #1) and was never deployed
+or measured on hardware (Phase 0 gap #2). The verb is the violation, not the changelog count.
+**Substitute:** "The v2 source header records 50+ numbered design changes across v4.1–v4.6.13
+(REPORT, `Version_2_0/sources/cnn_accelerator.h` changelog). Build v2 was not synthesized or
+deployed; it was implemented by Vivado and timing-closed, but the design has no synthesis report
+and no runtime measurement."
+**Tier:** REPORT (source changelog, implementation status).
+
+---
+
 ## PR1 — "11.66× speedup" / "nearly 12× faster" / "exceeds the 2× requirement"
 **Claims:** C002, C015, C016, C031, C067
 **Reason:** Divides a CPU figure by a fabricated 54 ms FPGA figure that no artifact supports and
@@ -231,6 +256,16 @@ was.
 spread is reported as the observed range across the two captures; no statistical distribution was
 sampled."
 **Tier:** MEASURED (values) + DERIVED (PS-only totals, summed from on-screen components).
+
+## PR22 — "II=1 optimization achieved" and any unverified optimization-completion claim
+**Claim:** C093
+**Reason:** The source header states in the changelog that Initiation Interval "II=1" was
+targeted in v2 (lines 143-145), but no HLS synthesis report exists for v2 to verify whether the
+optimization was actually achieved. The claim frames a design goal as a completed result.
+**Substitute:** Delete the achievement framing, or restate as a design target: "v2 source sets an
+optimization target of II=1 for the convolution loop (`Version_2_0/sources/cnn_accelerator.h:143`).
+No synthesis report exists to verify whether this target was met."
+**Tier:** REPORT (design intent documented in source) + explicit statement of the verification gap.
 
 ---
 

@@ -349,8 +349,7 @@ inline wherever it applies.
 ## 1D Verdict Tally
 
 - SUPPORTED: 29
-- CONTRADICTED: 50
-- UNSUPPORTED: 15
-- CONTESTED→RESOLVED: 5
+- CONTRADICTED: 54
+- UNSUPPORTED: 16
 
-**Total: 99 claims (100% coverage).**
+**Total: 99 claims (100% coverage).** Five claims were resolved from CONTESTED state: C001→CONTRADICTED, C006→CONTRADICTED, C047→CONTRADICTED, C070→UNSUPPORTED, C081→SUPPORTED.
