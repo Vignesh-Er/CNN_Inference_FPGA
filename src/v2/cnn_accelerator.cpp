@@ -838,7 +838,10 @@ void cnn_accel_top(
     //
     // Guarded by __SYNTHESIS__ because C-simulation uses new/malloc
     // which do NOT guarantee 64-byte alignment.  In cosim and on HW,
-    // the DMA framework guarantees alignment.
+    // alignment is the PS driver's responsibility (posix_memalign(64,...)
+    // per the header contract) -- there is no DMA engine in this design;
+    // the HLS IP drives DDR directly via four m_axi masters through an
+    // AXI SmartConnect (PR16).
     //
     // Cost: 4 AND ops on address registers, 0 DSPs, 0 BRAMs, ~10 LUTs.
     // ================================================================

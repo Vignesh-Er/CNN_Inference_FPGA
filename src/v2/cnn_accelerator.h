@@ -1,10 +1,18 @@
 // ============================================================================
-// CNN Accelerator — Production Header (v4.6.9)
+// CNN Accelerator — Production Header (v4.6.13)
+// [C082, PR19] Banner corrected from stale "v4.6.9" to match
+// CNN_ACCEL_VERSION 0x00040613 (line 379) and the changelog below,
+// which both confirm v4.6.13.
 // Target: Xilinx Kria K26 SOM (xck26-sfvc784-2LV-c, ZU5EV)
-// Clock:  ~150 MHz (6.67 ns, 20% uncertainty margin)
+// Clock:  ~150 MHz target (6.67 ns, 20% uncertainty margin) -- HLS compile
+//   target only; v2 implemented PL clock is 142.857 MHz (7.000 ns), see
+//   docs/ARCHITECTURE_VERSIONS.md. [C006, PR9]
 //
 // Architecture: Input-stationary tiled convolution engine
-//   - 128 parallel MACs (TILE_M=16 × TILE_N=8)
+//   - 256 parallel MACs (TILE_M=32 × TILE_N=8)
+//   [C004/C032/C048/C062/C087, PR10] Banner corrected -- this file's own
+//   #defines (line 336-337) set TILE_M=32, not the v1 value of 16 that
+//   was left here as stale prose. 32x8=256 MACs, not 128.
 //   - Conv2D (3×3 or 1×1) + Bias + ReLU or linear
 //   - MaxPool 2×2 stride 2
 //   - Global Average Pooling
@@ -28,16 +36,18 @@
 //   w_folded = w * (gamma / sqrt(var + eps))  -- compute in float64
 //   b_folded = (b - mean) * (gamma / sqrt(var + eps)) + beta  -- float64
 //   Then quantize using:
-//     w_q = ap_fixed<16,6>(round_half_to_even(w_folded * 64.0) / 64.0)
-//     b_q = ap_fixed<16,6>(round_half_to_even(b_folded * 64.0) / 64.0)
-//   Using truncation (int(x * 64) / 64.0) introduces systematic negative
+//     w_q = ap_fixed<16,6>(round_half_to_even(w_folded * 1024.0) / 1024.0)
+//     b_q = ap_fixed<16,6>(round_half_to_even(b_folded * 1024.0) / 1024.0)
+//   Using truncation (int(x * 1024) / 1024.0) introduces systematic negative
 //   bias in weights that degrades detection confidence scores by 2-5%.
+//   [C045/C046, PR15] ap_fixed<16,6> has 6 integer bits (incl. sign) and
+//   10 FRACTIONAL bits, not 6 -- scale is 1024.0, not 64.0.
 //   Use numpy.round() or Python's round() -- both use banker's rounding.
 //
 // BIAS QUANTIZATION REQUIREMENT (P0-F):
 //   Biases must be quantized offline using round-half-to-even (numpy.round()
 //   or torch.round()) matching AP_RND_CONV mode, then stored as ap_fixed<16,6>.
-//   Formula: bias_quant = round(bias_float * 2^6) / 2^6
+//   Formula: bias_quant = round(bias_float * 2^10) / 2^10
 //   Mismatch here causes a per-channel DC offset in all feature maps,
 //   leading to systematic false positives or missed detections in NMS.
 //
@@ -95,7 +105,8 @@
 //   P0-F/G: Bias & BN folding quantization requirements documented
 //   P0-H: Zero-padding assumption documented (symmetric quant zero-point=0)
 //   P1-A: Conv_KX II=2 (MAC reduction tree timing margin at 150MHz -2LV)
-//   P1-B: GAP division -> reciprocal multiply (II=1 achieved)
+//   P1-B: GAP division -> reciprocal multiply (II=1 targeted; [C093, PR22]
+//         no v2 synthesis report exists to verify II=1 was actually achieved)
 //   P2-A: C-sim assertions added (zero synthesis cost)
 //   P2-B: Explicit PIPO on line_buf/out_row_buf
 //   P3-A: CNN_ACCEL_VERSION define
@@ -218,8 +229,10 @@
 // v4.6.13 DATAFLOW correctness fixes (synthesis-report-driven, real 10 FPS target):
 //   S5: PIPO pragmas added to line_buf/out_row_buf in Row_Loop DATAFLOW body.
 //       Without explicit PIPO, HLS may not double-buffer these arrays and the
-//       3-stage pipeline (load||compute||write) collapses to sequential, raising
-//       per-row latency ~43% and reducing throughput from ~17 FPS to ~12 FPS.
+//       3-stage pipeline (load||compute||write) collapses to sequential.
+//       [C011/C050/C091, PR17] The performance effect was not measured --
+//       no v2 HLS report or runtime measurement exists to confirm a
+//       before/after throughput change.
 //   S6: STABLE pragmas added to wc_local/bias_cache in Row_Loop DATAFLOW body.
 //       These are loaded once before Row_Loop and are read-only across all rows.
 //       Without STABLE, HLS may attempt to PIPO-ize wc_local (doubling 73KB
@@ -231,11 +244,15 @@
 //   S8: LOOP_FLATTEN off on Spatial_C, Output_Groups, Row_Loop: prevents accidental
 //       loop merging that destroys DATAFLOW schedule and serializes pipeline stages.
 //
-//   Verified 10 FPS budget at 150 MHz (15M cycle limit per inference):
+//   [C095/C007/C009, PR4] Design target (never measured) at 150 MHz
+//   (15M cycle limit per inference). No HLS synthesis report exists for
+//   v2 to verify any of these figures; "Verified" was incorrect --
+//   these are hand-computed per-layer cycle estimates, not tool output.
 //     Conv(160x160,3->16):  ~562K cycles     Conv(80x80,16->32):   ~783K cycles
 //     MaxPool x3:           ~1,024K combined  Conv(40x40,32->64):  ~1,082K cycles
 //     Conv(40x40,64->128):  ~4,265K cycles   GAP(20x20,128):       ~60K cycles
-//     DetHead(20x20,128->): ~329K cycles     Total: ~8.1M = 54ms = 18.5 FPS
+//     DetHead(20x20,128->): ~329K cycles     Target total: ~8.1M cycles = 54ms
+//     estimated = 18.5 FPS estimated (NOT measured; v2 was never run)
 //
 // Resource budget (synthesis-guided target, v4.6.8):
 //   DSP:  ~270 / 1248  (21%)
@@ -248,7 +265,9 @@
 //   bias_cache RESET:     clock-enables 128-entry LUTRAM during compute phases (-40mW)
 //   sum[] complete part.: eliminates 8 BRAM banks, zero bank-switch power (-162mW)
 //   DATAFLOW overlap:     compute_row active during load/write => DSP idle ~30% (not 40%)
-//   Estimated active power at inference: ~3.2W (within KV260 4.9W TDP envelope)
+//   [C072, PR18] v2 vectorless total on-chip power estimate: 3.111W (Medium
+//   confidence, no switching-activity file supplied). No thermal measurement
+//   was taken and no device TDP figure is cited from a datasheet in this repo.
 //   DSP idle-phase gating (future): requires Vivado CE constraint, not HLS pragma
 //
 // FUTURE OPTIMIZATION PATHWAY (inspired by PD-Swap, Zhang et al. 2025):
@@ -388,13 +407,14 @@ typedef ap_fixed<32, 1, AP_RND_CONV, AP_SAT> inv_t;
 //      Correct output: 0.0 2.0  (banker's rounding)
 //
 // 2. WEIGHT SCALE MATCHES ap_fixed<16,6>:
-//    - ap_fixed<16,6> represents range [-32, +31.984375] in steps of 1/64
-//    - Scale factor = 64.0 (2^6 fractional bits)
+//    - ap_fixed<16,6> represents range [-32, +31.9990234375] in steps of 1/1024
+//    - Scale factor = 1024.0 (2^10 fractional bits; 6 integer bits incl. sign,
+//      NOT 6 fractional bits -- see C042/C097/C098, PR15)
 //    - Verify: max(abs(weights)) < 32.0 before quantization
 //    - If any weight exceeds +-32, it saturates -- causes systematic errors
 //
 // 3. ACTIVATION RANGE MATCHES ap_fixed<16,6>:
-//    - Post-ReLU activations must be calibrated to [0, +31.984]
+//    - Post-ReLU activations must be calibrated to [0, +31.999]
 //    - If your model uses activations > 32 (e.g., large BN gamma),
 //      widen data_t integer bits: ap_fixed<16,7> gives range [-64, +63.97]
 //      (requires recompilation and retraining/recalibration)
@@ -413,7 +433,7 @@ typedef ap_fixed<32, 1, AP_RND_CONV, AP_SAT> inv_t;
 //    - Run one inference on PS with known image using float32 model
 //    - Run same image through HLS C-simulation
 //    - Compare output feature maps layer by layer
-//    - Max acceptable deviation: +-1 LSB (= 1/64 = 0.015625) per element
+//    - Max acceptable deviation: +-1 LSB (= 1/1024 = 0.0009765625) per element
 //    - If deviation > 1 LSB: rounding mode mismatch (fix P0-C)
 //    - If deviation grows with depth: accumulation order mismatch (fix P0-D/E)
 //    - If deviation is constant per channel: bias quantization error (fix P0-F)
@@ -423,7 +443,7 @@ typedef ap_fixed<32, 1, AP_RND_CONV, AP_SAT> inv_t;
 // Step 1 -- Generate reference outputs with PyTorch:
 //   import torch
 //   import numpy as np
-//   # Load quantized model with same ap_fixed<16,6> scale (factor=64)
+//   # Load quantized model with same ap_fixed<16,6> scale (factor=1024)
 //   # Run one 160x160x3 image through each layer
 //   # Save each layer output as numpy array: layer_N_ref.npy
 //
@@ -436,10 +456,10 @@ typedef ap_fixed<32, 1, AP_RND_CONV, AP_SAT> inv_t;
 //       ref = np.load(f"layer_{layer}_ref.npy")
 //       sim = np.load(f"layer_{layer}_csim.npy")
 //       max_err = np.max(np.abs(ref - sim))
-//       assert max_err <= 1/64.0, f"Layer {layer}: deviation {max_err} > 1 LSB"
+//       assert max_err <= 1/1024.0, f"Layer {layer}: deviation {max_err} > 1 LSB"
 //
 // Step 4 -- Interpret failures:
-//   max_err > 1/64 and constant per channel -> bias quantization mismatch (P0-F)
+//   max_err > 1/1024 and constant per channel -> bias quantization mismatch (P0-F)
 //   max_err grows with layer depth        -> accumulation order mismatch (S0-B)
 //   max_err at 0.5 LSB boundaries         -> rounding mode mismatch (data_t AP_RND_CONV)
 //   max_err only in MODE_CONV_LINEAR      -> saturation bug (P0-B, verify fix)
