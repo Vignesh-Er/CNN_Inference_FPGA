@@ -124,8 +124,21 @@ active in the measured hardware.
 **Substitute:** "The v2 source specifies `AP_RND_CONV` rounding and `AP_SAT` saturation
 (`Version_2_0/sources/cnn_accelerator.h:294`). No numerical verification against a float reference
 is recorded in this repository. The v1 build, which produced all hardware measurements, used the
-`ap_fixed` defaults (`AP_TRN`/`AP_WRAP`)."
+`ap_fixed` defaults (`AP_TRN`/`AP_WRAP`). An explicit saturating clamp to [−32, 31] immediately
+before the accumulator-to-activation narrowing cast structurally prevents wrap at that cast; wrap
+remained available only inside the 32-bit accumulator, where software reference modelling of one
+synthetic input observed a 28,319× margin to overflow."
 **Tier:** REPORT (type declarations) + explicit statement of the verification gap.
+
+**Amendment (Phase 3C).** The reason text above states that because v1 uses `AP_TRN`/`AP_WRAP`
+with "no rounding or saturation control", *"wrap-on-overflow was active in the measured hardware."*
+The type declaration is correct; **the consequence is overstated and must not be repeated.** Phase
+3C established that v1's unconditional pre-clamp to [−32, 31] executes immediately before the
+`accum_t`→`data_t` narrowing cast, so every value entering that cast is already inside `data_t`'s
+representable range and wrap there is unreachable *by construction, independent of input*. The
+dangerous wrap site — a full-scale sign flip at the narrowing cast — was structurally closed in the
+measured build. See `docs/FORMAT_DECISION.md` §1. PR8's prohibition on *bit-exactness* claims
+stands unchanged; only the wrap-exposure characterisation is corrected.
 
 ## PR9 — "Clock Frequency: 150 MHz"
 **Claims:** C006, C036
@@ -266,6 +279,62 @@ optimization was actually achieved. The claim frames a design goal as a complete
 optimization target of II=1 for the convolution loop (`Version_2_0/sources/cnn_accelerator.h:143`).
 No synthesis report exists to verify whether this target was met."
 **Tier:** REPORT (design intent documented in source) + explicit statement of the verification gap.
+
+---
+
+## PR23 — Describing `ref/fixed_v2.py` (or its outputs) as a model of a real, deployed, or verified system
+**Claims:** none yet — prospective. Written in Phase 3C, before the claim appears, because Phase 3
+created the artifact that makes it available.
+**Reason:** `ref/fixed_v2.py` implements build v2's declared arithmetic (`AP_RND_CONV`/`AP_SAT`
+`data_t` and `weight_t`, `accum_t<36,22>`, explicit `prod_t<32,12>`, relu-only pre-clamp gate,
+`np.round` offline quantiser) but drives it with **build v1's** weights, layer schedule, and
+preprocessing — because no v2 weight set exists in this repository and v2's own driver targets an
+incompatible 128→7 software head at 10×10 spatial. No configuration matching `ref/fixed_v2.py` has
+ever been synthesised, simulated, or executed. Its fidelity to v2's RTL rests on source reading
+alone: no C-simulation, co-simulation, or hardware run exists for v2 to check it against, and
+`vitis_hls` is absent from the environment.
+**Substitute:** "`ref/fixed_v2.py` is a software model of build v2's fixed-point arithmetic as
+declared in `src/v2/cnn_accelerator.h`, exercised on build v1's deployed layer schedule and
+weights. It is faithful to v2's declared types by construction and unverified by execution — no
+C-simulation, co-simulation, or hardware run exists for build v2. It models no system that has ever
+run, and it does not predict v2's behaviour on v2's own intended detection head, which differs
+(128→7, computed in software, 10×10 grid) and whose weights are absent from this repository."
+**Tier:** REPORT (v2 type declarations, v1 driver layer table) + mandatory statement of both the
+execution-verification gap and the head-provenance gap.
+
+## PR24 — Timing any Phase 3 reference model and using it as a CPU baseline, speedup denominator, or performance figure
+**Claims:** none yet — prospective. This is the most likely route by which the speedup removed by
+PR1 returns.
+**Reason:** `ref/float_model.py`, `ref/fixed_v1.py`, and `ref/fixed_v2.py` are bit-accuracy
+references, not implementations. They are single-threaded Python/numpy; they use an explicit
+tap-ordered accumulation loop chosen to reproduce hardware accumulation order rather than to run
+fast; and they execute on a development workstation, not the KV260's ARM PS. Their runtimes measure
+the reference harness. Dividing a measured FPGA latency by one of them reconstructs exactly the
+error PR1 removed, from a new and equally invalid denominator. **A numpy reference is not a
+baseline.**
+**Substitute:** Reference-model runtimes may be reported only as harness cost, with the
+non-comparability statement attached: "The fixed-point reference model evaluates one 160×160 frame
+in ≈26 s (v1 profile) on a development workstation. This is a bit-accuracy harness, not a CPU
+implementation of the network, and is not comparable to any hardware latency." No ratio against any
+FPGA figure may be formed at any tier.
+**Tier:** NONE for any ratio — the ratio is deleted, not restated. MEASURED (harness wall-clock)
+only with the non-comparability statement attached.
+
+## PR25 — Phase 3 reference-model outputs presented as accuracy, validation, or evidence of correct detection
+**Claims:** none yet — prospective. Extends PR13 to the artifact class Phase 3 created.
+**Reason:** Every Phase 3 numerical result derives from a single synthetic vector
+(`vectors/input_160x160x3_seed42.npy`, uniform random, fixed seed, explicitly documented as **not**
+a calibration set). There is no image set, no labels, no detection metric, and no ground truth
+anywhere in this repository. The v1-vs-float and v2-vs-float divergences are numerical properties
+of one input, not accuracy. Uniform-random input is additionally *low-energy* for a convolutional
+feature extractor relative to natural images, so observed activation ranges do not bound real
+operation.
+**Substitute:** "Phase 3 measured numerical divergence between a float64 reference and each build's
+fixed-point arithmetic on one synthetic input (seed 42): mean absolute error 0.369 (v1) and 0.063
+(v2 arithmetic on the same workload). This is a numerical comparison on a single non-representative
+vector, not an accuracy evaluation. No accuracy evaluation exists for either build."
+**Tier:** DERIVED (arithmetic on committed tensors and a committed vector) + mandatory statement
+that the vector is synthetic and non-representative.
 
 ---
 
